@@ -1,0 +1,17 @@
+{
+  "const_global_mean": 0.0016343240858986974,
+  "const_class_mean": 0.3101364076137543,
+  "const_class_mean_per_class": {
+    "strawberry": 0.13086415827274323,
+    "broccoli": 0.5458880929010255,
+    "grape": 0.27241282478313555,
+    "kiwi": 0.13399473684174673,
+    "pineapple": 0.43496752868999133
+  },
+  "mlp_pretrained_real": 0.6129416823387146,
+  "mlp_shuffled": 0.07035424560308456,
+  "mlp_within_class_shuffled": 0.293399453163147,
+  "mlp_ft_lr0.001": 0,
+  "mlp_ft_lr0.0001": 0.4043305516242981,
+  "mlp_ft_lr0.01": 0
+}

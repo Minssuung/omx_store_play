@@ -1,0 +1,36 @@
+top:
+  auto:
+    auto_exposure: false
+    white_balance_automatic: true
+  controls:
+    brightness: -45
+    contrast: 119
+    exposure_time_absolute: 78
+    gamma: 50
+    saturation: 255
+    sharpness: 15
+    white_balance_temperature: 4978
+wrist_left:
+  auto:
+    auto_exposure: false
+    white_balance_automatic: true
+  controls:
+    brightness: 0
+    contrast: 32
+    exposure_time_absolute: 200
+    gamma: 100
+    saturation: 64
+    sharpness: 3
+    white_balance_temperature: 5800
+wrist_right:
+  auto:
+    auto_exposure: false
+    white_balance_automatic: true
+  controls:
+    brightness: 0
+    contrast: 32
+    exposure_time_absolute: 200
+    gamma: 100
+    saturation: 64
+    sharpness: 3
+    white_balance_temperature: 5800

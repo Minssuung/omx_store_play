@@ -1,0 +1,100 @@
+{
+  "mode": "c1_top_only",
+  "policy": "minssuung/store_play_smolvla_en",
+  "yolo": "/home/kyle/omx_store_play/models/yolov8n_storeplay_r4/weights/best.pt",
+  "mask_mode": "highlight",
+  "n_episodes": 75,
+  "accuracy_A": 0.2933,
+  "accuracy_C": 0.52,
+  "per_object_A": {
+    "strawberry": {
+      "correct": 0,
+      "total": 15,
+      "acc": 0.0
+    },
+    "broccoli": {
+      "correct": 6,
+      "total": 15,
+      "acc": 0.4
+    },
+    "grapes": {
+      "correct": 6,
+      "total": 15,
+      "acc": 0.4
+    },
+    "kiwi": {
+      "correct": 3,
+      "total": 15,
+      "acc": 0.2
+    },
+    "pineapple": {
+      "correct": 7,
+      "total": 15,
+      "acc": 0.467
+    }
+  },
+  "per_object_C": {
+    "strawberry": {
+      "correct": 10,
+      "total": 15,
+      "acc": 0.667
+    },
+    "broccoli": {
+      "correct": 11,
+      "total": 15,
+      "acc": 0.733
+    },
+    "grapes": {
+      "correct": 7,
+      "total": 15,
+      "acc": 0.467
+    },
+    "kiwi": {
+      "correct": 3,
+      "total": 15,
+      "acc": 0.2
+    },
+    "pineapple": {
+      "correct": 8,
+      "total": 15,
+      "acc": 0.533
+    }
+  },
+  "confusion": [
+    [
+      0,
+      6,
+      2,
+      1,
+      6
+    ],
+    [
+      1,
+      6,
+      3,
+      1,
+      4
+    ],
+    [
+      1,
+      4,
+      6,
+      4,
+      0
+    ],
+    [
+      0,
+      7,
+      3,
+      3,
+      2
+    ],
+    [
+      2,
+      2,
+      3,
+      1,
+      7
+    ]
+  ]
+}

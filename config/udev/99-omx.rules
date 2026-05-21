@@ -1,0 +1,6 @@
+# OpenManipulator-X (OMX) bimanual setup — matched by Dynamixel/OpenRB-150 USB serial
+# Run `udevadm info -a -n /dev/ttyACMx | grep serial` to verify serials.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2f5d", ATTRS{idProduct}=="2202", ATTRS{serial}=="C69AD0E0503059384C2E3120FF08102E", SYMLINK+="omx_left_follower", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2f5d", ATTRS{idProduct}=="2202", ATTRS{serial}=="2C9AE974503059384C2E3120FF080F2C", SYMLINK+="omx_right_follower", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2f5d", ATTRS{idProduct}=="2202", ATTRS{serial}=="F9180CB95157375037202020FF0F321A", SYMLINK+="omx_left_leader", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2f5d", ATTRS{idProduct}=="2202", ATTRS{serial}=="19E9DF25503059384C2E3120FF07143B", SYMLINK+="omx_right_leader", MODE="0666"

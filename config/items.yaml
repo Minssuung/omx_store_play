@@ -1,0 +1,83 @@
+# 서빙 물건 목록 — 추가/변경 시 이 파일만 수정
+# 각 항목에 프롬프트 템플릿과 태스크 유형을 정의
+
+items:
+  broccoli:
+    name_ko: 브로콜리
+    task_type: pick_and_serve
+    prompt: "give me broccoli"
+    paraphrases_en:
+      - "give me broccoli"
+      - "pass me the broccoli"
+      - "bring me broccoli"
+      - "I want broccoli"
+    demos_target: 50
+
+  grape:
+    name_ko: 포도
+    task_type: pick_and_serve
+    prompt: "give me grape"
+    paraphrases_en:
+      - "give me grape"
+      - "pass me the grape"
+      - "bring me grape"
+      - "I want grape"
+    demos_target: 50
+
+  kiwi:
+    name_ko: 키위
+    task_type: pick_and_serve
+    prompt: "give me kiwi"
+    paraphrases_en:
+      - "give me kiwi"
+      - "pass me the kiwi"
+      - "bring me kiwi"
+      - "I want kiwi"
+    demos_target: 50
+
+  strawberry:
+    name_ko: 딸기
+    task_type: pick_and_serve
+    prompt: "give me strawberry"
+    paraphrases_en:
+      - "give me strawberry"
+      - "pass me the strawberry"
+      - "bring me strawberry"
+      - "I want strawberry"
+    demos_target: 50
+
+  pineapple:
+    name_ko: 파인애플
+    task_type: pick_and_serve
+    prompt: "give me pineapple"
+    paraphrases_en:
+      - "give me pineapple"
+      - "pass me the pineapple"
+      - "bring me pineapple"
+      - "I want pineapple"
+    demos_target: 50
+
+  # 보류 — 1차 학습 후 결정 (CLAUDE.md "데이터 수집 목표" 표 참고)
+  # demos_target은 잠정값. pick_and_serve 5종 학습 결과를 보고 갱신.
+  teacup:
+    name_ko: 찻잔
+    task_type: hand_cup
+    prompt: "찻잔 줘"
+    demos_target: 20  # 보류
+
+  teapot:
+    name_ko: 주전자
+    task_type: pour_tea
+    prompt: "give me some tea"
+    paraphrases_en:
+      - "give me some tea"
+      - "give me some juice"
+      - "give me some milk"
+      - "please give me some tea"
+    demos_target: 60
+
+# 태스크 유형 — 한 episode에 시연할 풀 시퀀스 (모든 에피소드 동일하게 통일)
+task_types:
+  pick_and_serve: "물건 집기 → 접시에 놓기 → 아이에게 건네기 → 홈 복귀"
+  pour_tea: "주전자 집기 → 찻잔에 따르기 → 주전자 내려놓기 → 홈 복귀"
+  hand_cup: "찻잔 집기 → 아이에게 건네기 → 홈 복귀"

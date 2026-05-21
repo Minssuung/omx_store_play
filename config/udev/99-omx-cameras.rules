@@ -1,0 +1,8 @@
+# Cameras for omx_store_play — matched by USB vendor/product (and USB port for identical wrist pair)
+# RUN+= 으로 카메라 add 이벤트마다 apply_camera_calibration.sh 자동 호출 (USB 재연결 시 v4l2 컨트롤 복원)
+# top: Alcorlink USB 2.0 Camera (vendor:product unique)
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="2ce3", ATTRS{idProduct}=="c670", ATTR{index}=="0", SYMLINK+="cam_top", MODE="0666", RUN+="/bin/bash /home/kyle/omx_store_play/scripts/apply_camera_calibration.sh"
+# wrist cameras: Innomaker U20CAM-720P × 2 — same vendor/product/serial, distinguished by USB port
+# Mapping confirmed by user: 3-4.2 = left wrist arm, 3-6 = right wrist arm
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="0c45", ATTRS{idProduct}=="6367", KERNELS=="3-4.2", ATTR{index}=="0", SYMLINK+="cam_wrist_left", MODE="0666", RUN+="/bin/bash /home/kyle/omx_store_play/scripts/apply_camera_calibration.sh"
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="0c45", ATTRS{idProduct}=="6367", KERNELS=="3-6", ATTR{index}=="0", SYMLINK+="cam_wrist_right", MODE="0666", RUN+="/bin/bash /home/kyle/omx_store_play/scripts/apply_camera_calibration.sh"
