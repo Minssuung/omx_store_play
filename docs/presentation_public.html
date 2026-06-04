@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>가게놀이 로봇 — 작업 흐름 (5/12 → 5/26)</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --good: #3fb950;
+      --bad: #f85149;
+      --warn: #d29922;
+      --day: #a371f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", "Noto Sans KR", sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.6;
+    }
+    header {
+      padding: 40px 60px 24px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #1a2030, #0e1116);
+    }
+    header h1 { font-size: 2rem; margin: 0 0 4px; }
+    header .sub { color: var(--muted); font-size: 0.95rem; }
+    nav {
+      position: sticky; top: 0;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 60px;
+      z-index: 10;
+      display: flex; gap: 14px; flex-wrap: wrap;
+      font-size: 0.85rem;
+    }
+    nav a {
+      color: var(--muted); text-decoration: none;
+      padding: 4px 10px; border-radius: 4px;
+      transition: all 0.15s;
+    }
+    nav a:hover { background: var(--border); color: var(--text); }
+    main { padding: 40px 60px; max-width: 1400px; margin: 0 auto; }
+    .day {
+      margin-bottom: 60px;
+      padding: 28px 32px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      position: relative;
+    }
+    .day h2 {
+      margin: 0 0 8px;
+      font-size: 1.5rem;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .day h2 .date {
+      background: var(--day); color: white;
+      padding: 4px 12px; border-radius: 4px;
+      font-size: 0.85rem; font-weight: 700;
+      font-family: ui-monospace, monospace;
+    }
+    .day .desc { color: var(--muted); margin: 0 0 18px; font-size: 0.95rem; }
+    .day .essential::after {
+      content: "★ 핵심";
+      background: var(--bad); color: white;
+      padding: 2px 8px; border-radius: 4px;
+      font-size: 0.7rem; font-weight: 700;
+      margin-left: 8px;
+    }
+    .grid { display: grid; gap: 22px; margin-top: 16px; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .card {
+      background: #0e1116;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .card img, .card video {
+      width: 100%; display: block;
+      background: #000;
+    }
+    .card .body {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      flex: 1;
+    }
+    .card .title {
+      font-weight: 600; color: var(--text);
+      font-size: 0.95rem; margin: 0 0 8px;
+    }
+    .card .what { font-size: 0.85rem; color: var(--text); margin: 0 0 8px; }
+    .card .what::before {
+      content: "무엇"; display: inline-block;
+      background: var(--accent); color: white;
+      padding: 1px 7px; border-radius: 3px;
+      font-size: 0.7rem; font-weight: 700;
+      margin-right: 6px; vertical-align: 1px;
+    }
+    .card .why { font-size: 0.85rem; color: var(--text); margin: 0 0 8px; }
+    .card .why::before {
+      content: "왜"; display: inline-block;
+      background: var(--warn); color: #200;
+      padding: 1px 9px; border-radius: 3px;
+      font-size: 0.7rem; font-weight: 700;
+      margin-right: 6px; vertical-align: 1px;
+    }
+    .card .find { font-size: 0.85rem; color: var(--text); margin: 0; }
+    .card .find::before {
+      content: "발견"; display: inline-block;
+      background: var(--bad); color: white;
+      padding: 1px 7px; border-radius: 3px;
+      font-size: 0.7rem; font-weight: 700;
+      margin-right: 6px; vertical-align: 1px;
+    }
+    .card .path {
+      display: block;
+      margin-top: 10px;
+      padding: 6px 9px;
+      background: #161b22;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .sub-section {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px dashed var(--border);
+    }
+    .sub-section h3 {
+      font-size: 1.1rem;
+      color: var(--accent);
+      margin: 0 0 8px;
+    }
+    .sub-section .lead {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+    .file-list { margin: 12px 0 0; padding-left: 0; list-style: none; }
+    .file-list li {
+      padding: 8px 12px;
+      background: #0e1116;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      margin-bottom: 6px;
+      font-size: 0.85rem;
+    }
+    .file-list li strong { color: var(--text); }
+    .file-list li code { color: var(--muted); font-size: 0.78rem; }
+    .key-point {
+      background: rgba(47, 129, 247, 0.12);
+      border-left: 3px solid var(--accent);
+      padding: 14px 18px;
+      margin: 18px 0;
+      border-radius: 4px;
+      font-size: 0.92rem;
+    }
+    .key-point strong { color: var(--accent); }
+    .key-finding {
+      background: rgba(248, 81, 73, 0.12);
+      border-left: 3px solid var(--bad);
+      padding: 14px 18px;
+      margin: 18px 0;
+      border-radius: 4px;
+      font-size: 0.92rem;
+    }
+    .key-finding strong { color: var(--bad); }
+    .timeline {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      padding: 20px 24px;
+      border-radius: 6px;
+      margin: 24px 0 32px;
+    }
+    .timeline-item {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 16px;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 0.92rem;
+    }
+    .timeline-item:last-child { border-bottom: none; }
+    .timeline-item .d {
+      color: var(--day);
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+    }
+    .timeline-item .t strong { color: var(--text); }
+    .timeline-item .t { color: var(--muted); }
+
+    .video-link {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 12px;
+      aspect-ratio: 16/9;
+      background: linear-gradient(135deg, #1a2030, #2f81f7);
+      color: white;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .video-link:hover {
+      background: linear-gradient(135deg, #2f81f7, #1a2030);
+      transform: scale(1.01);
+    }
+    .video-play-btn {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+    .video-fname {
+      font-size: 0.8rem;
+      font-family: ui-monospace, monospace;
+      opacity: 0.7;
+      padding: 0 16px;
+      text-align: center;
+      word-break: break-all;
+    }
+    footer {
+      text-align: center; color: var(--muted);
+      padding: 40px; border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🏪 가게놀이 로봇 — 작업 흐름 (자료별 의도 설명)</h1>
+  <div class="sub">생성 날짜순 2026-05-12 → 2026-05-26 · 각 시각화 자료의 "무엇 / 왜 / 발견" 포함</div>
+</header>
+
+<nav>
+  <a href="#timeline">전체 타임라인</a>
+  <a href="#day1">5/12 시작</a>
+  <a href="#day2">5/13 AM Grounding</a>
+  <a href="#day3">5/13 PM C1 / YOLO</a>
+  <a href="#day4">5/14</a>
+  <a href="#day5">5/16-17 R6-R7</a>
+  <a href="#day6">5/19 추론</a>
+  <a href="#day7">5/20 디버깅</a>
+  <a href="#day8">5/21 R9-R11</a>
+  <a href="#day9">5/23 Phase6</a>
+  <a href="#day10">5/26 평가</a>
+</nav>
+
+<main>
+
+<!-- ============================================================ -->
+<section id="timeline" class="day">
+  <h2>전체 타임라인</h2>
+  <p class="desc">14일간 작업 흐름 — 자료 생성 날짜 기준.</p>
+
+  <div class="timeline">
+    <div class="timeline-item"><span class="d">05-12</span><span class="t"><strong>분석 도구 시작</strong> — occlusion, time-strip 시각화</span></div>
+    <div class="timeline-item"><span class="d">05-13 AM ★</span><span class="t"><strong>학습머신에서 SmolVLA 분석 도착</strong> — Grounding 정확도 60%, "2 그룹 분류" 문제 발견</span></div>
+    <div class="timeline-item"><span class="d">05-13 PM</span><span class="t">데이터 시연 영상 + C1 해결책 검증 + YOLO Round 1-5 라벨링 + Round 4 confusion</span></div>
+    <div class="timeline-item"><span class="d">05-14</span><span class="t">C1 phase1 확장 + handoff 정리</span></div>
+    <div class="timeline-item"><span class="d">05-16~17</span><span class="t">YOLO R6-R7 (wrist 재라벨 + bell class) + R7 annot 데모</span></div>
+    <div class="timeline-item"><span class="d">05-19</span><span class="t"><strong>ROI 추론 검증 시작</strong> — playable + new_ep_check</span></div>
+    <div class="timeline-item"><span class="d">05-20</span><span class="t">wrist_left full ep + dead ep + YOLO R8</span></div>
+    <div class="timeline-item"><span class="d">05-21</span><span class="t">YOLO R9-R11 (hysteresis + tracker + dual threshold)</span></div>
+    <div class="timeline-item"><span class="d">05-23 ★</span><span class="t"><strong>Phase 6 + R13 v2 최종 데모</strong> — 5종 추론 영상 완성</span></div>
+    <div class="timeline-item"><span class="d">05-26 ★</span><span class="t"><strong>ACT vs SmolVLA 평가 → ACT 채택</strong></span></div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="day1" class="day">
+  <h2><span class="date">05-12</span> 분석 도구 시작</h2>
+  <p class="desc">학습 데이터의 패턴을 한눈에 볼 수 있는 시각화 도구부터 구축. "데이터를 이해해야 모델을 이해한다".</p>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <img src="https://images.prismic.io/minsung/ah0uVQeQX7-eWd9x_day01_05-12_occlusion_8x8.png?auto=format,compress" loading="lazy">
+      <div class="body">
+        <p class="title">Occlusion 8×8 grid</p>
+        <p class="what">한 episode (ep0) 의 idx120 부근 frame 들을 8×8 grid 로 펼친 시각화. 객체가 가리는 frame 들 패턴 분석.</p>
+        <p class="why">VLA 추론이 어느 시점에 자주 실패하는지 — 손이 객체를 가리는 frame 이 학습/추론에 영향 주는지 확인.</p>
+        <p class="find">grasp 직전·중 frame 에서 target 객체가 손에 가려짐. 학습 시 이 frame 들이 "vision 없이 prompt 만으로 학습" 되는 효과 가능.</p>
+        <span class="path">https://images.prismic.io/minsung/ah0uVQeQX7-eWd9x_day01_05-12_occlusion_8x8.png?auto=format,compress</span>
+      </div>
+    </div>
+    <div class="card">
+      <img src="https://images.prismic.io/minsung/ah0uVweQX7-eWd9y_day01_05-12_wrist_right_timestrip.png?auto=format,compress" loading="lazy">
+      <div class="body">
+        <p class="title">Wrist_right 시간축 strip</p>
+        <p class="what">ep0 의 wrist_right 카메라 frame 들을 가로로 일정 간격 sampling 해서 strip 형태로.</p>
+        <p class="why">에피소드의 전체 진행 (approach → grasp → return) 을 한 줄로 볼 수 있게. "어디서 모델이 헷갈리나"의 visual anchor.</p>
+        <span class="path">https://images.prismic.io/minsung/ah0uVweQX7-eWd9y_day01_05-12_wrist_right_timestrip.png?auto=format,compress</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="day2" class="day">
+  <h2><span class="date">05-13 AM</span> <span class="essential">학습머신에서 Grounding 분석 도착</span></h2>
+  <p class="desc">학습 머신 (RTX 5090) 에서 돌린 fine-tuned SmolVLA 의 종합 진단 결과가 노트북으로 도착. 정확도 60%, "2 그룹 분류" 문제 발견.</p>
+
+  <div class="sub-section">
+    <h3>① 종합 슬라이드 4종</h3>
+    <p class="lead">학습머신에서 직접 발표용으로 만든 슬라이드 4장 (PNG). 1장 압축본 + method/result/recommendation 분할.</p>
+    <div class="grid" style="grid-template-columns: 1fr;">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uXweQX7-eWd96_day02_05-13am_grounding_summary.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">★ 종합 요약 (1장 압축)</p>
+          <p class="what">정확도 / 객체별 성능 / 해결책을 한 슬라이드에 모은 종합본.</p>
+          <p class="why">"무엇이 문제이고 어떻게 풀 것인가" 한 페이지로 요약 — 발표/공유용.</p>
+          <span class="path">https://images.prismic.io/minsung/ah0uXweQX7-eWd96_day02_05-13am_grounding_summary.png?auto=format,compress</span>
+        </div>
+      </div>
+    </div>
+    <div class="grid grid-3">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uXAeQX7-eWd93_day02_05-13am_grounding_slide1_method.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">방법론 슬라이드</p>
+          <p class="what">검증 절차 — 75 episode 의 grasp 시점 frame 선택 → 5 prompt 다 추론 → 정답 prompt 와 L2 거리 비교.</p>
+          <p class="why">평가 결과의 신뢰성 확보. 어떤 frame 선택했고 어떻게 계산했는지 명시.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uXQeQX7-eWd94_day02_05-13am_grounding_slide2_results.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">★ 결과 슬라이드</p>
+          <p class="what">정확도 60%. confusion matrix. 객체별 격차 — 딸기 73% / 키위 53%. random 20% 대비 3배, 이상치 90% 대비 30%p 부족.</p>
+          <p class="why">"우리 모델이 얼마나 prompt 를 따르는가" 정량화.</p>
+          <p class="find">5종을 두 그룹 (딸기·포도·키위 vs 브로콜리·파인애플) 으로 분류. 시각적으로 유사한 객체끼리 혼동.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uXgeQX7-eWd95_day02_05-13am_grounding_slide3_recommendations.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">해결책 슬라이드</p>
+          <p class="what">3가지 옵션 — C1: Grounding-DINO 전처리 / A2: 단일 객체 데이터 / B1: Bbox aux loss.</p>
+          <p class="why">"어떻게 60% → 90% 까지 끌어올릴 것인가" 로드맵.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>② Attention 분석 — "왜 헷갈리는가" 직접 확인</h3>
+    <p class="lead">VLM expert 의 cross-attention 을 시각화. 모델이 prompt 받을 때 어디를 보는지 직접 확인.</p>
+    <div class="grid grid-2">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uWweQX7-eWd92_day02_05-13am_attention_top_zoom_8prompts.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Top 카메라 attention (8 prompt)</p>
+          <p class="what">같은 frame 에 8개 prompt 각각으로 추론했을 때 모델의 cross-attention heatmap 8장.</p>
+          <p class="why">"strawberry prompt 받았을 때 딸기를 보는가" 직접 시각 확인.</p>
+          <p class="find">두 그룹으로 attention 패턴 분리. group 안에서는 prompt 가 바뀌어도 attention 거의 동일.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uWgeQX7-eWd91_day02_05-13am_attention_correlation_matrix.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Prompt 간 attention 유사도 매트릭스</p>
+          <p class="what">5종 객체 모두 보이는 frame 에서 prompt-prompt attention 유사도 5×5 매트릭스.</p>
+          <p class="why">"prompt 별 attention 이 얼마나 다른가" 정량화.</p>
+          <p class="find">대각선(자기-자기)만 1.0, 비대각선도 0.8+ → prompt 변화에 attention 거의 무반응. 2 그룹 클러스터 명확.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>③ Action 분석 — Prompt 반응성 정량화</h3>
+    <p class="lead">attention 이 비슷하면 action 도 비슷한가? 실제 출력으로 검증.</p>
+    <div class="grid grid-2">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uWQeQX7-eWd90_day02_05-13am_action_trajectory_5prompts.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">5 prompt × 50-step 궤적</p>
+          <p class="what">같은 시작 frame 에서 5개 prompt 각각으로 50-step rollout. 왼팔 6 관절 시간 변화 plot.</p>
+          <p class="why">prompt 별로 action 이 얼마나 다른지 시각화.</p>
+          <p class="find">초반 step 은 거의 같다가 step 20+ 부터 갈라짐. 작은 차이지만 누적되면 다른 객체로 감.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uWAeQX7-eWd9z_day02_05-13am_action_L2_distance_matrix.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Prompt 간 action L2 거리</p>
+          <p class="what">5 prompt 의 action 들 사이 평균 L2 거리 매트릭스.</p>
+          <p class="why">"prompt 차이가 action 차이로 얼마나 전달되는가" 정량화.</p>
+          <p class="find">평균 차이 6% — 반응은 하지만 신호가 흐림. 정답 grasp 까지 필요한 차이 만큼 안 만들어짐.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>④ Grounding validation v3 (real grasp 75 ep)</h3>
+    <div class="grid" style="grid-template-columns: 1fr;">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uYAeQX7-eWd97_day02_05-13am_grounding_v3_real_75eps.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">★ Real grasp 75 ep — 5×5 confusion matrix</p>
+          <p class="what">실제 grasp 직전 frame 75개에서 prompt 별 정답률 5×5 매트릭스.</p>
+          <p class="why">학습 데이터 외 frame (실제 추론 시점) 에서도 같은 패턴이 나오는지 확인.</p>
+          <p class="find">동일한 60% 정확도, 객체별 격차 유지. → 일관된 약점 (학습 데이터 분포 외 frame 에서도).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="key-finding">
+    <strong>5/13 AM 결론</strong>: SmolVLA fine-tuned 가 prompt 에 잘 반응 안 함. attention/action 모두 객체를 2 그룹 (딸기·포도·키위 vs 브로콜리·파인애플) 으로 묶음. → 추가 학습보다 <strong>입력 단계 (vision 명시)</strong> 가 더 유효할 것 (C1 Grounding-DINO).
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="day3" class="day">
+  <h2><span class="date">05-13 PM</span> 데이터 시연 + C1 검증 + YOLO 라벨링 시작</h2>
+  <p class="desc">아침 발견을 바탕으로 같은 날 오후에 다각도 실험 시작. 데이터 정리 + C1 prototype + YOLO active learning.</p>
+
+  <div class="sub-section">
+    <h3>① 데이터 시연 영상 (5종 × 다중 시점)</h3>
+    <p class="lead">250 episode 중 대표 episode 에 YOLO bbox 오버레이. 라벨 품질 + 데이터셋 소개용.</p>
+    <div class="grid grid-2">
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0ueweQX7-eWd-I_day03_05-13pm_demo_strawberry_top.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0ueweQX7-eWd-I_day03_05-13pm_demo_strawberry_top.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">딸기 서빙 (top 카메라)</p>
+          <p class="what">ep000 의 top 카메라 영상 + YOLO bbox 오버레이.</p>
+          <p class="why">데이터 수집 결과 + YOLO 라벨 품질을 한번에 검증.</p>
+        </div>
+      </div>
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0uaweQX7-eWd-C_day03_05-13pm_demo_broccoli_top.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0uaweQX7-eWd-C_day03_05-13pm_demo_broccoli_top.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">브로콜리 서빙 (top)</p>
+          <p class="what">ep050 의 top + bbox. 5종 객체 동시 인식.</p>
+          <p class="why">"5종 다 보이는 장면" 에서 모델이 brokkoli 만 정확히 grasp 하는지 데모.</p>
+        </div>
+      </div>
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0ucAeQX7-eWd-D_day03_05-13pm_demo_grapes_top.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0ucAeQX7-eWd-D_day03_05-13pm_demo_grapes_top.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">포도 서빙 (top)</p>
+          <p class="what">ep100 — grape grasp 시연.</p>
+          <p class="why">grape 는 흩어진 알갱이라 YOLO bbox 가 가장 까다로움. 라벨 정확도 검증.</p>
+        </div>
+      </div>
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0ucweQX7-eWd-E_day03_05-13pm_demo_kiwi_wristR.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0ucweQX7-eWd-E_day03_05-13pm_demo_kiwi_wristR.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">키위 (손목 우 시점)</p>
+          <p class="what">ep150 — 손목 우 카메라에서 kiwi grasp 진행.</p>
+          <p class="why">손목 카메라는 vision-action 연계의 핵심. grasp 직전 객체와의 거리 정보가 여기서.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>② Vision 신호 부족 검증 (Action Ablation)</h3>
+    <div class="grid grid-2">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uhgeQX7-eWd-Q_day03_05-13pm_vision_ablation_black_vs_shuf.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">★ Black vs Shuffled image action MSE</p>
+          <p class="what">vision 입력을 (1) 완전 검정, (2) 픽셀 shuffle 로 바꿨을 때 action 변화 MSE.</p>
+          <p class="why">"모델이 진짜 vision 을 보는가" 의 결정적 실험. 만약 vision 을 본다면 black/shuffled 일 때 action 이 크게 달라져야 함.</p>
+          <p class="find">두 경우 모두 MSE 0.08% — vision 거의 안 씀. action expert 가 prompt + state 만 보고 학습 분포를 외움.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uYQeQX7-eWd98_day03_05-13pm_attention_layeravg_strawberry.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Layer-wise 평균 attention (strawberry)</p>
+          <p class="what">VLM 의 모든 layer 의 attention 을 평균한 strawberry prompt 결과.</p>
+          <p class="why">전반적으로 어디를 주목하는지 거시적으로 보기.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>③ C1 Grounding-DINO 검증 (3 카메라 × 5 객체)</h3>
+    <p class="lead">VLA 입력 직전 단계에 Grounding-DINO 로 target 만 남기고 마스킹. 학습 분포에 영향 적은지 확인.</p>
+    <div class="grid grid-3">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0ugAeQX7-eWd-N_day03_05-13pm_gdino_strawberry.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">딸기 (top)</p>
+          <p class="what">"strawberry" prompt 로 Grounding-DINO 검출 결과 bbox.</p>
+          <p class="why">C1 의 첫 단계 — open-vocab detector 가 우리 객체를 정확히 찾는가.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0ufQeQX7-eWd-K_day03_05-13pm_gdino_grape.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">포도 (top)</p>
+          <p class="what">grape detection — 흩어진 알갱이도 잘 잡는지 확인.</p>
+          <p class="why">YOLO 보다 generalist 라 grape 같은 어려운 케이스에 유리할 수 있음.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0ufgeQX7-eWd-L_day03_05-13pm_gdino_kiwi.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">키위 (top)</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0ufAeQX7-eWd-J_day03_05-13pm_gdino_broccoli.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">브로콜리 (top)</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0ufweQX7-eWd-M_day03_05-13pm_gdino_pineapple.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">파인애플 (top)</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uYgeQX7-eWd99_day03_05-13pm_c1_baseline.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Baseline (전처리 X)</p>
+          <p class="what">C1 적용 안 했을 때 fine-tuned SmolVLA 의 grounding 정확도.</p>
+          <p class="why">C1 효과 측정의 기준선.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>④ C1 파이프라인 데모 (YOLO mask 적용한 입력)</h3>
+    <p class="lead">실제로 VLA 에 들어가는 입력이 어떻게 보이는지 시각화. target 만 살리고 나머지는 검정.</p>
+    <div class="grid grid-3">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uZAeQX7-eWd9__day03_05-13pm_c1_pipeline_kiwi.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">kiwi mask 적용</p>
+          <p class="what">YOLO 로 kiwi 영역만 살리고 나머지 검정. 이 이미지가 VLA 의 진짜 입력.</p>
+          <p class="why">"학습 분포 외 입력" 일까 vs "분포 안" 인지 시각 검증.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uYweQX7-eWd9-_day03_05-13pm_c1_pipeline_grape.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">grape mask 적용</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uZQeQX7-eWd-A_day03_05-13pm_c1_pipeline_pineapple.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">pineapple mask 적용</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>⑤ YOLO Round 1-5 + Round 4 정밀 confusion</h3>
+    <p class="lead">C1 의 첫 단계 (YOLO/Grounding-DINO) 정확도 자체를 끌어올려야 함. Active learning 으로 라벨 반복 정제.</p>
+    <div class="grid grid-3">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uhweQX7-eWd-R_day03_05-13pm_yolo_r2_results.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Round 2 학습 곡선</p>
+          <p class="what">YOLOv8n 학습 loss / mAP / precision-recall.</p>
+          <p class="why">초기 라벨 (수동 50장) 의 quality 측정. mAP50 ≈ 0.97 — 출발점.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uiQeQX7-eWd-T_day03_05-13pm_yolo_r5_results.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Round 5 학습 곡선</p>
+          <p class="what">Round 2 실패 케이스 250장 추가 라벨 → 재학습.</p>
+          <p class="why">active learning 효과 확인.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uiAeQX7-eWd-S_day03_05-13pm_yolo_r4_confusion_matrix.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">★ Round 4 정밀 검증</p>
+          <p class="what">테스트셋 844 장에서 사람 라벨 vs YOLO 예측 5×5 confusion matrix.</p>
+          <p class="why">YOLO 자체 성능을 "사람 라벨" 기준 으로 측정. 다음 Round 가치 판단.</p>
+          <p class="find">P=0.999, R=0.996, TP=840 / FP=1 / FN=3 — 거의 완벽. 남은 4장은 작은 객체/가장자리/FP.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>⑥ SAM3 자동 라벨링 시도</h3>
+    <div class="grid grid-2">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uhgeQX7-eWd-P_day03_05-13pm_sam3_seed_preview.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">SAM3 seed</p>
+          <p class="what">SAM3 promptable segmentation 으로 자동 라벨링 시도.</p>
+          <p class="why">수동 라벨링 시간 줄이기 — 클릭만 하면 자동 mask.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0ugQeQX7-eWd-O_day03_05-13pm_sam2_seed_preview.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">SAM2 seed (비교)</p>
+          <p class="what">SAM2 와의 품질 비교용.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="day4" class="day">
+  <h2><span class="date">05-14</span> C1 phase1 확장 + handoff</h2>
+  <p class="desc">전날 prototype 을 다른 시점 객체로 확장 검증. 학습 머신과 다시 정보 동기화.</p>
+  <ul class="file-list">
+    <li><strong>poc_grounding_phase1</strong> — <code>docs/figures/poc_grounding_phase1/</code><br>
+        C1 phase1 추가 검증 figure. 다른 카메라 / 다른 episode 에서도 같은 패턴 확인.</li>
+    <li><strong>handoff 문서 (5/14 00:35)</strong> — <code>docs/handoff_to_training_machine_final.md</code><br>
+        학습 머신으로 보낼 최종 지시 — 어떤 실험을 다음 주에 돌릴지.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="day5" class="day">
+  <h2><span class="date">05-16 / 17</span> YOLO R6-R7 (wrist 재라벨 + bell)</h2>
+  <p class="desc">손목 카메라에서 YOLO 실패가 잦아짐 (작은 객체 + 각도). wrist 카메라만 따로 재라벨링. bell button class 도 신규.</p>
+
+  <div class="sub-section">
+    <h3>YOLO R6 / R7 학습 곡선</h3>
+    <div class="grid grid-2">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0ujQeQX7-eWd-X_day05_05-16_yolo_r6_results.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Round 6 — wrist 재라벨</p>
+          <p class="what">wrist_left/right 의 실패 사례 100+ 추가 라벨.</p>
+          <p class="why">wrist 카메라 detection 정확도 ↑ (작은 객체 / 가까운 거리).</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0ujgeQX7-eWd-Y_day05_05-16_yolo_r7_results.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Round 7 — bell button class 추가</p>
+          <p class="what">"종 (bell button)" 클래스 추가 (서빙 완료 신호). 5 → 7 class.</p>
+          <p class="why">로봇이 서빙 후 종을 치는 sub-task 도 모델이 알아야.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>R7 annotation 데모 영상</h3>
+    <div class="grid grid-2">
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0uqQeQX7-eWd-Z_day05_05-17_r7_annot_top_5items.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0uqQeQX7-eWd-Z_day05_05-17_r7_annot_top_5items.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">R7 annot top 5종</p>
+          <p class="what">Round 7 모델로 top 카메라 영상에 실시간 bbox 오버레이.</p>
+          <p class="why">"라벨 정제 효과" 시연. 5/13 의 r2 영상과 비교하면 안정성 ↑.</p>
+        </div>
+      </div>
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0uvQeQX7-eWd-b_day05_05-17_r7_annot_wristR_5items.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0uvQeQX7-eWd-b_day05_05-17_r7_annot_wristR_5items.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">R7 annot wrist_right 5종</p>
+          <p class="what">R7 의 손목 카메라 추론 결과.</p>
+          <p class="why">손목 카메라 정확도가 R6→R7 에서 얼마나 개선됐는지.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="day6" class="day">
+  <h2><span class="date">05-19</span> ROI 추론 검증 시작 (실제 로봇 동작)</h2>
+  <p class="desc">학습된 ACT 모델 (phase4) 로 실제 시연. ROI mask 적용한 입력으로 추론. 동영상 저장.</p>
+
+  <ul class="file-list">
+    <li><strong>playable 영상 (14개)</strong> — <code>.run_logs/roi_verify/playable/</code><br>
+        5종 × top/wrist 시점 = 10개 + grid 영상 4개. <em>왜?</em> ROI mask 가 학습 분포에 영향 없는지 + 실제 grasp 정확도 검증.</li>
+    <li><strong>playable_old_ep345 (10개)</strong> — <code>.run_logs/roi_verify/playable_old_ep345/</code><br>
+        같은 5종 객체를 <strong>구버전 ACT (ep345)</strong> 로 시연. <em>왜?</em> 모델 버전별 비교 — 어느 케이스가 개선됐고 어느 케이스가 회귀했는지.</li>
+    <li><strong>new_ep_check (7개)</strong> — <code>.run_logs/roi_verify/new_ep_check/</code><br>
+        새 episode 추가 시 모델이 적응하는지 확인.</li>
+    <li><strong>grid_phase4_preview.png</strong> — phase4 모델의 전체 grid view. <em>왜?</em> 한 번에 5종 결과 비교.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="day7" class="day">
+  <h2><span class="date">05-20</span> wrist_left 디버깅 + Dead Episodes + YOLO R8</h2>
+  <p class="desc">5/19 추론 결과 분석 — 일부 episode 가 일관되게 실패 (dead). 원인 분석 + YOLO R8 재학습.</p>
+
+  <ul class="file-list">
+    <li><strong>wrist_left_full_ep (5개)</strong> — <code>.run_logs/roi_verify/wrist_left_full_ep/</code><br>
+        wrist_left 시점의 전체 episode (5종) 추론. <em>왜?</em> wrist_left 가 가장 잘 안 됨 — full ep 으로 진짜 어디서 잘못되는지 추적.</li>
+    <li><strong>dead_eps (18개)</strong> — <code>.run_logs/roi_verify/dead_eps/</code><br>
+        반복적으로 실패하는 18 케이스 모음. <em>왜?</em> 실패 패턴 분류 — 가림 / 거리 / 조명 / object pose 어떤 게 원인.</li>
+    <li><strong>YOLO Round 8</strong> — <code>models/yolov8n_storeplay_r8/results.png</code><br>
+        dead episode 의 frame 들 추가 라벨링 후 재학습.</li>
+  </ul>
+
+  <div class="grid" style="grid-template-columns: 500px;">
+    <div class="card">
+      <img src="https://images.prismic.io/minsung/ah0uvweQX7-eWd-c_day07_05-20_yolo_r8_results.png?auto=format,compress" loading="lazy">
+      <div class="body">
+        <p class="title">YOLO Round 8</p>
+        <p class="what">dead ep frame 100+ 추가 라벨 → 재학습.</p>
+        <p class="why">실제 추론 failure 직접 fix.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="day8" class="day">
+  <h2><span class="date">05-21</span> YOLO R9-R11 (Hysteresis + Tracker)</h2>
+  <p class="desc">YOLO confidence 진동이 추론 spike 만든다는 관찰. Hysteresis (R10) + Tracker (R11) 도입.</p>
+
+  <div class="grid grid-3">
+    <div class="card">
+      <img src="https://images.prismic.io/minsung/ah0uvweQX7-eWd-d_day08_05-21_yolo_r9_results.png?auto=format,compress" loading="lazy">
+      <div class="body">
+        <p class="title">Round 9</p>
+        <p class="what">R8 라벨 정제 + 클래스 균형 조정.</p>
+        <p class="why">R8 에서 grape recall 낮은 거 fix.</p>
+      </div>
+    </div>
+    <div class="card">
+      <img src="https://images.prismic.io/minsung/ah0uwAeQX7-eWd-e_day08_05-21_yolo_r10_results_hysteresis.png?auto=format,compress" loading="lazy">
+      <div class="body">
+        <p class="title">Round 10 — Hysteresis</p>
+        <p class="what">Hysteresis 임계값 적용 (검출 0.4 / 유지 0.25).</p>
+        <p class="why">frame 마다 conf 진동 → bbox 깜빡임 방지. ROI mask 안정화.</p>
+      </div>
+    </div>
+    <div class="card">
+      <img src="https://images.prismic.io/minsung/ah0uwQeQX7-eWd-f_day08_05-21_yolo_r11_results_tracker.png?auto=format,compress" loading="lazy">
+      <div class="body">
+        <p class="title">Round 11 — Tracker + Dual Threshold</p>
+        <p class="what">ByteTrack 추가 + dual threshold (new vs continue).</p>
+        <p class="why">짧은 가림 동안에도 bbox 유지. 모델 입력 일관성 ↑.</p>
+      </div>
+    </div>
+  </div>
+
+  <ul class="file-list">
+    <li><strong>R10 hysteresis 영상</strong> — <code>.run_logs/roi_verify/R10_hysteresis/</code></li>
+    <li><strong>R10 samples</strong> — <code>.run_logs/roi_verify/R10_samples/</code></li>
+    <li><strong>R11 tracker</strong> — <code>.run_logs/roi_verify/R11_tracker/</code></li>
+    <li><strong>R11 samples</strong> — <code>.run_logs/roi_verify/R11_samples/</code></li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="day9" class="day">
+  <h2><span class="date">05-23</span> <span class="essential">Phase 6 최종 모델 + R13 v2 완성</span></h2>
+  <p class="desc">YOLO Round 12, 13, 13 v2 정착 + Phase 6 SmolVLA (v2_en_phase6_roi step400k) 최종 추론 데모.</p>
+
+  <div class="sub-section">
+    <h3>① YOLO 최종 R12 / R13 / R13 v2</h3>
+    <div class="grid grid-3">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uzAeQX7-eWd-l_day09_05-23_yolo_r12_results.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Round 12</p>
+          <p class="what">R11 tracker 안정성 검증 후 hyperparameter 튜닝.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uzQeQX7-eWd-m_day09_05-23_yolo_r13_results.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Round 13</p>
+          <p class="what">최종 라벨셋 (1000+ 장) + 풀 schedule.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uzgeQX7-eWd-n_day09_05-23_yolo_r13v2_results_final.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">★ Round 13 v2 (최종)</p>
+          <p class="what">R13 의 v2 — augmentation 강화 + class_weights 적용.</p>
+          <p class="why">production 배포용 최종 모델.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>② Phase 6 + R13 v2 최종 추론 데모 (5종)</h3>
+    <p class="lead">현재 production 모델 (phase6 SmolVLA + R13 v2 YOLO) 의 5종 추론 결과. 발표 데모용.</p>
+    <div class="grid grid-2">
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0uyweQX7-eWd-k_day09_05-23_phase6_strawberry.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0uyweQX7-eWd-k_day09_05-23_phase6_strawberry.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">딸기 (ep575)</p>
+          <p class="what">"give me strawberry" prompt + phase6 모델 + R13 v2 YOLO.</p>
+        </div>
+      </div>
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0uxgeQX7-eWd-h_day09_05-23_phase6_grape.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0uxgeQX7-eWd-h_day09_05-23_phase6_grape.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">포도 (ep585)</p>
+        </div>
+      </div>
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0uyAeQX7-eWd-i_day09_05-23_phase6_kiwi.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0uyAeQX7-eWd-i_day09_05-23_phase6_kiwi.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">키위 (ep595)</p>
+        </div>
+      </div>
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0uwweQX7-eWd-g_day09_05-23_phase6_broccoli.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0uwweQX7-eWd-g_day09_05-23_phase6_broccoli.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">브로콜리 (ep605)</p>
+        </div>
+      </div>
+      <div class="card">
+        <a href="https://minsung.cdn.prismic.io/minsung/ah0uyQeQX7-eWd-j_day09_05-23_phase6_pineapple.mp4" target="_blank" class="video-link" rel="noopener">
+  <div class="video-play-btn">▶ 영상 재생 (새 탭)</div>
+  <div class="video-fname">ah0uyQeQX7-eWd-j_day09_05-23_phase6_pineapple.mp4</div>
+</a>
+        <div class="body">
+          <p class="title">파인애플 (ep615)</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="day10" class="day">
+  <h2><span class="date">05-26</span> <span class="essential">ACT vs SmolVLA — closed-loop 평가</span></h2>
+  <p class="desc">두 모델 같은 데이터로 학습 후 closed-loop 추론에서 비교. 최종 선택 (ACT 채택) 결정.</p>
+
+  <div class="sub-section">
+    <h3>① 두 모델 정량 비교</h3>
+    <div class="grid grid-2">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0uzweQX7-eWd-o_day10_05-26_eval_act_vs_smolvla.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">★ ACT vs SmolVLA 종합 비교</p>
+          <p class="what">action MAE / L2 거리 / 그리퍼 정확도 / staleness 영향. 4-panel plot.</p>
+          <p class="why">두 모델의 객관적 비교 — 어떤 게 더 나은가 데이터로.</p>
+          <p class="find">n=1 (every-frame) 일 때 둘 다 비슷. 다만 chunk staleness 민감도 — SmolVLA +180%, ACT +33%. closed-loop 에서는 ACT 우위.</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0u0AeQX7-eWd-p_day10_05-26_eval_deep_analysis.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Deep analysis — 12 joint MSE</p>
+          <p class="what">12 관절 각각의 MSE 비교 + 실패 frame 분포.</p>
+          <p class="why">어느 관절이 어느 모델에서 더 정확한지 fine-grained 분석.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-section">
+    <h3>② Root Cause + Jitter</h3>
+    <div class="grid grid-2">
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0u0geQX7-eWd-r_day10_05-26_eval_root_cause.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Root cause — vision 신호 사용도</p>
+          <p class="what">chunk statistics (균일) vs 위치 변수 (없음) 비교 — action 의 변동성이 어디서 오는가.</p>
+          <p class="why">"왜 SmolVLA 가 staleness 에 더 민감한가" 원인 파악.</p>
+          <p class="find">위치 무작위화는 충분. vision 신호 부족이 원인 (5/13 ablation 과 일치).</p>
+        </div>
+      </div>
+      <div class="card">
+        <img src="https://images.prismic.io/minsung/ah0u0QeQX7-eWd-q_day10_05-26_eval_jitter.png?auto=format,compress" loading="lazy">
+        <div class="body">
+          <p class="title">Jitter — SmolVLA 출력 안정성</p>
+          <p class="what">left_elbow_flex joint 의 시간축 안정성. frame 637-839 구간.</p>
+          <p class="why">실제 로봇에 떨림 ↔ 모델 출력 jitter 정량화.</p>
+          <p class="find">SmolVLA 가 ACT 보다 출력 변동성 ↑. 같은 chunk 내에서도 noise 큼.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="key-point">
+    <strong>최종 결정 (메모리 <code>act_vs_smolvla_eval.md</code>)</strong>: 모델 정확도 ACT ≈ SmolVLA (n=1). 차이는 <strong>chunk staleness 민감도</strong> — SmolVLA +180% vs ACT +33%. closed-loop 추론에서 더 안정적인 <strong>ACT 채택</strong>. n_action_steps 줄이면 MAE 큰 폭 개선.
+  </div>
+</section>
+
+</main>
+
+<footer>
+  생성 날짜 기반 정리 — 2026-05-12 → 2026-05-26 (14일)<br>
+  각 카드: <strong>무엇 (what)</strong>·<strong>왜 (why)</strong>·<strong>발견 (find)</strong> 3축 설명<br>
+  ★ 핵심 단계: 5/13 AM (Grounding 발견) · 5/23 (Phase6 데모) · 5/26 (ACT 채택)
+</footer>
+
+</body>
+</html>
