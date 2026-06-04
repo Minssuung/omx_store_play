@@ -62,7 +62,53 @@ def apply_roi_mask(rgb_bgr: np.ndarray, bboxes_pixel: list, pad: int, W: int, H:
     return out
 
 
-def select_bboxes(results, always_keep: list[str], target_fruit: str | None) -> list:
+def _iou(a, b):
+    """xyxy bbox IoU."""
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    ix1, iy1 = max(ax1, bx1), max(ay1, by1)
+    ix2, iy2 = min(ax2, bx2), min(ay2, by2)
+    iw, ih = max(0, ix2 - ix1), max(0, iy2 - iy1)
+    inter = iw * ih
+    a_area = max(0, ax2 - ax1) * max(0, ay2 - ay1)
+    b_area = max(0, bx2 - bx1) * max(0, by2 - by1)
+    union = a_area + b_area - inter
+    return inter / union if union > 0 else 0.0
+
+
+class PlateTracker:
+    """Plate-only bbox tracker (motion-tolerant).
+    - 첫 frame plate detect는 모두 keep
+    - 이후 frame: 이전 N frame bbox를 `expand_px`만큼 확장한 영역과 IoU > iou_thr 매칭 시 keep
+    - 정상 이동 (사람이 plate 옮김)은 expand 허용 범위 내에서 따라감
+    - false positive (random 위치)는 history와 매칭 안 됨 → 거부
+    """
+    def __init__(self, history_len: int = 10, iou_thr: float = 0.1, expand_px: int = 100):
+        from collections import deque
+        self.history = deque(maxlen=history_len)
+        self.iou_thr = iou_thr
+        self.expand_px = expand_px
+
+    def reset(self):
+        self.history.clear()
+
+    def _expand(self, b):
+        return (b[0] - self.expand_px, b[1] - self.expand_px,
+                b[2] + self.expand_px, b[3] + self.expand_px)
+
+    def update(self, current_plate_bboxes: list) -> list:
+        if not self.history:
+            self.history.append(list(current_plate_bboxes))
+            return list(current_plate_bboxes)
+        past_expanded = [self._expand(b) for fr in self.history for b in fr]
+        confirmed = [b for b in current_plate_bboxes
+                     if any(_iou(b, e) > self.iou_thr for e in past_expanded)]
+        self.history.append(confirmed)
+        return confirmed
+
+
+def select_bboxes(results, always_keep: list[str], target_fruit: str | None,
+                  plate_tracker: "PlateTracker | None" = None) -> list:
     """장면 가정에 맞춰 class별 instance 수 제한:
     - plate: 최대 2개 (top-2 confidence) — 매트 옆 + 사람 손에 든 plate 동시 가능
     - 나머지 (fruit, bell_button): best 1개씩 (single-object scene)
@@ -79,13 +125,21 @@ def select_bboxes(results, always_keep: list[str], target_fruit: str | None) -> 
         x1, y1, x2, y2 = boxes[i]
         return (float(x1), float(y1), float(x2), float(y2))
 
-    # plate: top-2 by confidence
+    # plate: dual conf threshold (1번째 0.25, 2번째 0.55) + optional tracker
+    PLATE_CONF_2ND = 0.55
     if "plate" in always_keep:
         plate_id = YOLO_CLASSES.index("plate")
         plate_idxs = [i for i, c in enumerate(cls_ids) if int(c) == plate_id]
         plate_idxs.sort(key=lambda i: -confs[i])
-        for i in plate_idxs[:2]:
-            bboxes.append(box_tuple(i))
+        candidate_plates = []
+        if plate_idxs:
+            candidate_plates.append(box_tuple(plate_idxs[0]))
+        if len(plate_idxs) >= 2 and confs[plate_idxs[1]] >= PLATE_CONF_2ND:
+            candidate_plates.append(box_tuple(plate_idxs[1]))
+        # tracker로 false positive 거부 (ep 시작 시 reset 필요)
+        if plate_tracker is not None:
+            candidate_plates = plate_tracker.update(candidate_plates)
+        bboxes.extend(candidate_plates)
     # bell_button (및 plate 아닌 always_keep): best 1
     for cls in always_keep:
         if cls == "plate":
@@ -168,7 +222,11 @@ def process_one_cam(
             task = ep_row["tasks"][0] if len(ep_row["tasks"]) else ""
             target = prompt_to_target(task)
 
-            # 각 frame R8 inference 후 cam-policy로 keep
+            # ep 단위로 plate tracker reset (false positive 거부, occlusion 자연 처리)
+            plate_tracker = PlateTracker(history_len=10, iou_thr=0.3) \
+                if "plate" in policy["always_keep"] else None
+
+            # 각 frame YOLO inference + plate tracking
             for fr_idx in range(length):
                 raw = in_proc.stdout.read(frame_size)
                 if len(raw) != frame_size:
@@ -180,7 +238,8 @@ def process_one_cam(
                 results = yolo.predict(frame_bgr, conf=conf, iou=0.5, verbose=False)
                 r = results[0]
                 target_fruit = target if policy["keep_target_fruit"] else None
-                bboxes = select_bboxes(r, policy["always_keep"], target_fruit)
+                # tracker 비활성 (None) — R11 detect 그대로, dual threshold만
+                bboxes = select_bboxes(r, policy["always_keep"], target_fruit, None)
 
                 roi = apply_roi_mask(frame_bgr, bboxes, pad, W, H)
                 out_proc.stdin.write(roi.tobytes())

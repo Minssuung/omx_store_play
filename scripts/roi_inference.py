@@ -46,10 +46,111 @@ ACTION_KEYS: list[str] = [
     "right_wrist_flex.pos", "right_wrist_roll.pos", "right_gripper.pos",
 ]
 
-YOLO_CLASSES = ["strawberry", "broccoli", "grape", "kiwi", "pineapple", "bell_button"]
+YOLO_CLASSES = ["strawberry", "broccoli", "grape", "kiwi", "pineapple", "bell_button", "plate"]
 
-INPUT_HW = (256, 256)
-# ROI는 학습 mask 비디오 생성 시와 같은 해상도(640x480)에서 적용 후 256x256 resize
+# phase5 cam별 keep 정책 (gen_roi_masked_videos_phase5와 동일)
+CAM_POLICY = {
+    "top":         {"keep_target_fruit": True,  "always_keep": ["plate"]},
+    "wrist_left":  {"keep_target_fruit": False, "always_keep": ["plate"]},
+    "wrist_right": {"keep_target_fruit": True,  "always_keep": ["bell_button"]},
+}
+
+
+def _iou(a, b):
+    ax1, ay1, ax2, ay2 = a; bx1, by1, bx2, by2 = b
+    ix1, iy1 = max(ax1, bx1), max(ay1, by1)
+    ix2, iy2 = min(ax2, bx2), min(ay2, by2)
+    iw, ih = max(0, ix2 - ix1), max(0, iy2 - iy1)
+    inter = iw * ih
+    aa = max(0, ax2 - ax1) * max(0, ay2 - ay1)
+    bb = max(0, bx2 - bx1) * max(0, by2 - by1)
+    union = aa + bb - inter
+    return inter / union if union > 0 else 0.0
+
+
+class PlateTracker:
+    """motion-tolerant plate tracker — expand_px만큼 확장 후 IoU 매칭."""
+    def __init__(self, history_len: int = 10, iou_thr: float = 0.1, expand_px: int = 100):
+        from collections import deque
+        self.history = deque(maxlen=history_len)
+        self.iou_thr = iou_thr
+        self.expand_px = expand_px
+    def reset(self):
+        self.history.clear()
+    def _expand(self, b):
+        return (b[0]-self.expand_px, b[1]-self.expand_px,
+                b[2]+self.expand_px, b[3]+self.expand_px)
+    def update(self, current_plate_bboxes: list) -> list:
+        if not self.history:
+            self.history.append(list(current_plate_bboxes))
+            return list(current_plate_bboxes)
+        past_expanded = [self._expand(b) for fr in self.history for b in fr]
+        confirmed = [b for b in current_plate_bboxes
+                     if any(_iou(b, e) > self.iou_thr for e in past_expanded)]
+        self.history.append(confirmed)
+        return confirmed
+
+
+def select_bboxes_phase5(r, cam: str, target_fruit: str | None,
+                         plate_tracker: "PlateTracker | None" = None) -> list:
+    """phase5 정책: plate max 2 + tracker, fruit/bell best 1."""
+    bboxes: list[tuple] = []
+    if r.boxes is None or len(r.boxes) == 0:
+        # plate 없을 때도 tracker update 호출 (history 갱신)
+        if plate_tracker is not None:
+            plate_tracker.update([])
+        return bboxes
+    boxes = r.boxes.xyxy.cpu().numpy()
+    cls_ids = r.boxes.cls.cpu().numpy().astype(int)
+    confs = r.boxes.conf.cpu().numpy()
+    policy = CAM_POLICY[cam]
+
+    def box_tuple(i):
+        x1, y1, x2, y2 = boxes[i]
+        return (float(x1), float(y1), float(x2), float(y2))
+
+    # plate: dual threshold + optional tracker
+    PLATE_CONF_2ND = 0.55
+    if "plate" in policy["always_keep"]:
+        plate_id = YOLO_CLASSES.index("plate")
+        plate_idxs = [i for i, c in enumerate(cls_ids) if int(c) == plate_id]
+        plate_idxs.sort(key=lambda i: -confs[i])
+        candidate_plates = []
+        if plate_idxs:
+            candidate_plates.append(box_tuple(plate_idxs[0]))
+        if len(plate_idxs) >= 2 and confs[plate_idxs[1]] >= PLATE_CONF_2ND:
+            candidate_plates.append(box_tuple(plate_idxs[1]))
+        if plate_tracker is not None:
+            candidate_plates = plate_tracker.update(candidate_plates)
+        bboxes.extend(candidate_plates)
+    # bell_button (plate 아닌 always_keep): best 1
+    for cls in policy["always_keep"]:
+        if cls == "plate":
+            continue
+        cid_target = YOLO_CLASSES.index(cls)
+        best_conf, best_i = -1.0, None
+        for i, cid in enumerate(cls_ids):
+            if int(cid) == cid_target and confs[i] > best_conf:
+                best_conf = confs[i]
+                best_i = i
+        if best_i is not None:
+            bboxes.append(box_tuple(best_i))
+    # target fruit: best 1 (정책 켜져있을 때만)
+    if policy["keep_target_fruit"] and target_fruit:
+        target_id = YOLO_CLASSES.index(target_fruit)
+        best_conf, best_i = -1.0, None
+        for i, cid in enumerate(cls_ids):
+            if int(cid) == target_id and confs[i] > best_conf:
+                best_conf = confs[i]
+                best_i = i
+        if best_i is not None:
+            bboxes.append(box_tuple(best_i))
+    return bboxes
+
+# 입력 해상도는 policy별로 다름 (config.json input_features 기준):
+#   ACT     : [3,480,640] — 학습이 480x640. 256으로 줄이면 ResNet feature map/pos-emb 불일치 + 4:3→1:1 왜곡으로 분포 어긋남.
+#   SmolVLA : [3,256,256] (내부 resize_imgs_with_padding=512) — 256x256으로 줘야 학습과 일치.
+INPUT_HW_BY_POLICY = {"act": (480, 640), "smolvla": (256, 256)}
 ROI_HW = (480, 640)
 
 
@@ -139,12 +240,14 @@ def main():
     ap.add_argument("--control_time_s", type=int, default=1000)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--robot_id", default="store_play_bimanual")
-    ap.add_argument("--n_action_steps", type=int, default=None,
-                    help="action chunk 중 몇 step 소비 후 재추론할지 (None=모델 기본값)")
+    ap.add_argument("--n_action_steps", type=int, default=30,
+                    help="action chunk 중 몇 step 소비 후 재추론할지. default 30 (1초마다 재추론, 30 fps)")
     ap.add_argument("--temporal_ensemble_coeff", type=float, default=None,
                     help="ACT temporal ensemble. None=비활성. 0.01=강한 smoothing, 0.1=약한 smoothing. "
                          "활성화 시 n_action_steps=1 강제됨")
     ap.add_argument("--no_display", action="store_true")
+    ap.add_argument("--no_roi", action="store_true",
+                    help="ROI 마스킹 우회 (원본 카메라 그대로 policy에 입력). 학습-추론 분포 불일치 주의")
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -155,6 +258,8 @@ def main():
         sys.exit(f"prompt에서 target 클래스를 찾지 못함: {args.prompt!r}. "
                  f"{YOLO_CLASSES} 중 하나 포함 필요.")
     log.info(f"prompt={args.prompt!r}  target={target}  policy_type={args.policy_type}")
+    input_hw = INPUT_HW_BY_POLICY[args.policy_type]
+    log.info(f"input_hw={input_hw} (policy={args.policy_type})")
 
     # 1. Policy
     log.info(f"policy 로딩: {args.policy_repo}")
@@ -191,13 +296,13 @@ def main():
     # 3. Robot — 3 cam (mask cam 제거)
     cam_cfg = {
         "top": OpenCVCameraConfig(
-            index_or_path="/dev/cam_top", width=640, height=480, fps=30, fourcc="MJPG", warmup_s=15
+            index_or_path="/dev/cam_top", width=640, height=480, fps=30, fourcc="MJPG", warmup_s=3
         ),
         "wrist_left": OpenCVCameraConfig(
-            index_or_path="/dev/cam_wrist_left", width=640, height=480, fps=30, fourcc="MJPG", warmup_s=15
+            index_or_path="/dev/cam_wrist_left", width=640, height=480, fps=30, fourcc="MJPG", warmup_s=3
         ),
         "wrist_right": OpenCVCameraConfig(
-            index_or_path="/dev/cam_wrist_right", width=640, height=480, fps=30, fourcc="MJPG", warmup_s=15
+            index_or_path="/dev/cam_wrist_right", width=640, height=480, fps=30, fourcc="MJPG", warmup_s=3
         ),
     }
     robot_cfg = BiOmxFollowerConfig(
@@ -217,6 +322,8 @@ def main():
     listener, events = init_keyboard_listener()
     period = 1.0 / args.fps
     step = 0
+    # plate tracker 비활성 — R11 detect 그대로 사용 (R11이 못 잡는 plate frame도 살림)
+    plate_trackers = {"top": None, "wrist_left": None, "wrist_right": None}
     t_start = time.perf_counter()
     try:
         while time.perf_counter() - t_start < args.control_time_s:
@@ -231,20 +338,32 @@ def main():
             wl_rgb_raw = obs["wrist_left"]
             wr_rgb_raw = obs["wrist_right"]
 
-            # YOLO detection — top은 target만, wrist_right는 target + bell_button (학습 ROI와 일치)
-            top_result = yolo_best_bboxes(yolo, top_rgb_raw, [target], args.yolo_conf)
-            wr_result = yolo_best_bboxes(yolo, wr_rgb_raw, [target, "bell_button"], args.yolo_conf)
-            top_bboxes = [top_result[target]]
-            wr_bboxes = [wr_result[target], wr_result["bell_button"]]
+            # phase5 ROI 정책 (YOLO를 BGR로 한 번씩 호출, cam별 select_bboxes_phase5):
+            #   top:         target fruit + plate(max 2)
+            #   wrist_left:  plate(max 2) only
+            #   wrist_right: target fruit + bell_button
+            top_bgr = cv2.cvtColor(top_rgb_raw, cv2.COLOR_RGB2BGR)
+            wl_bgr  = cv2.cvtColor(wl_rgb_raw, cv2.COLOR_RGB2BGR)
+            wr_bgr  = cv2.cvtColor(wr_rgb_raw, cv2.COLOR_RGB2BGR)
+            # YOLO batch=3 한 번에 (3번 순차 호출 대비 GPU launch overhead 절감, ~15ms 단축)
+            r_top, r_wl, r_wr = yolo.predict([top_bgr, wl_bgr, wr_bgr],
+                                              conf=args.yolo_conf, iou=0.5, verbose=False)
+            top_bboxes = select_bboxes_phase5(r_top, "top",         target, plate_trackers["top"])
+            wl_bboxes  = select_bboxes_phase5(r_wl,  "wrist_left",  target, plate_trackers["wrist_left"])
+            wr_bboxes  = select_bboxes_phase5(r_wr,  "wrist_right", target, plate_trackers["wrist_right"])
 
             # ROI 적용 (학습 ROI 생성과 동일 방식 — 640x480에서 bbox 외부 검정)
-            top_roi = apply_roi_mask_rgb(top_rgb_raw, top_bboxes, args.roi_pad)
-            wr_roi = apply_roi_mask_rgb(wr_rgb_raw, wr_bboxes, args.roi_pad)
+            if args.no_roi:
+                top_roi, wl_roi, wr_roi = top_rgb_raw, wl_rgb_raw, wr_rgb_raw  # 우회 (원본 그대로)
+            else:
+                top_roi = apply_roi_mask_rgb(top_rgb_raw, top_bboxes, args.roi_pad)
+                wl_roi  = apply_roi_mask_rgb(wl_rgb_raw,  wl_bboxes,  args.roi_pad)
+                wr_roi  = apply_roi_mask_rgb(wr_rgb_raw,  wr_bboxes,  args.roi_pad)
 
-            # 256x256으로 resize
-            top = resize_hwc(top_roi, INPUT_HW)
-            wl = resize_hwc(wl_rgb_raw, INPUT_HW)
-            wr = resize_hwc(wr_roi, INPUT_HW)
+            # 256x256으로 resize (wrist_left도 ROI로 변경됨)
+            top = resize_hwc(top_roi, input_hw)
+            wl  = resize_hwc(wl_roi,  input_hw)
+            wr  = resize_hwc(wr_roi,  input_hw)
 
             obs_frame = {
                 "observation.state": state,
@@ -271,11 +390,11 @@ def main():
             robot.send_action(action_dict)
 
             if not args.no_display:
-                # 모델 입력과 정확히 같은 3 cam만 표시 (top ROI / wrist_left raw / wrist_right ROI)
+                # 모델 입력 3 cam 모두 ROI (phase5: top/wrist_left/wrist_right 다 ROI)
                 log_rerun_data(
                     observation={
                         "images.top": top_roi,
-                        "images.wrist_left": wl_rgb_raw,
+                        "images.wrist_left": wl_roi,
                         "images.wrist_right": wr_roi,
                         "state": state,
                     },
@@ -287,9 +406,9 @@ def main():
             elapsed = time.perf_counter() - t_loop
             if step % args.fps == 0:
                 log.info(f"step={step}  dt={elapsed*1000:.1f}ms  target={target}  "
-                         f"top[{target}]={'O' if top_result[target] else 'X'}  "
-                         f"wr[{target}]={'O' if wr_result[target] else 'X'}  "
-                         f"wr[bell]={'O' if wr_result['bell_button'] else 'X'}")
+                         f"top_bboxes={len(top_bboxes)}  "
+                         f"wl_bboxes={len(wl_bboxes)}  "
+                         f"wr_bboxes={len(wr_bboxes)}")
 
             sleep_s = period - elapsed
             if sleep_s > 0:
