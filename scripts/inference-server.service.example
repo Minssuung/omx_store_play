@@ -1,0 +1,34 @@
+# systemd user unit — 노트북 부팅 시 inference_server 자동 시작.
+#
+# 설치:
+#   mkdir -p ~/.config/systemd/user
+#   cp scripts/inference-server.service.example ~/.config/systemd/user/store-play-inference.service
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now store-play-inference
+#   systemctl --user status store-play-inference
+#   journalctl --user -u store-play-inference -f       # 로그 follow
+#
+# 모델 바꾸기:
+#   systemctl --user edit store-play-inference
+#   → [Service] 섹션에 Environment="REPO=/path/to/other_ckpt" 추가
+#   systemctl --user restart store-play-inference
+
+[Unit]
+Description=Store Play SmolVLA inference server (laptop)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/kyle/omx_store_play
+ExecStart=/bin/bash /home/kyle/omx_store_play/scripts/start_inference_server.sh
+# 명시적 override 예시 — 필요 시:
+# Environment="REPO=/home/kyle/omx_store_play/models/store_play_smolvla_phase3_full"
+# Environment="PORT=8765"
+Restart=on-failure
+RestartSec=5
+
+# 모델 로드 (~60s) + warmup 동안 SD-Watchdog 안 끄게.
+TimeoutStartSec=180
+
+[Install]
+WantedBy=default.target
